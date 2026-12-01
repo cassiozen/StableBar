@@ -38,6 +38,7 @@ struct WidgetView: View {
     let defaultAnimation: WidgetAnimation
     let defaultTransition: WidgetTransition
     @State private var hovered = false
+    @State private var hold = HoverHold()
     @State private var popupAnchor = NSView()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -174,6 +175,7 @@ struct WidgetView: View {
     private func hoverChanged(_ inside: Bool, tooltip: String?, output: ScriptOutput?) {
         guard store.barEditing.allowsWidgetActions else { return }
         hovered = inside
+        if inside { hold.entered() } else { hold.exited(zone: expansionZone) }
         if !inside {
             store.popup.hover(false, store: store, anchor: popupAnchor) {}
         } else if let popup = widgetPopup(widget, store: store), popup.openOnHover {
@@ -198,6 +200,14 @@ struct WidgetView: View {
         if let command = inside ? widget.actions?.mouseEntered : widget.actions?.mouseExited {
             runAction(.command(command), sender: inside ? "mouse.entered" : "mouse.exited")
         }
+    }
+
+    /// Where the pointer keeps the widget expanded once it leaves it, in screen coordinates; nil while it isn't expanded.
+    private var expansionZone: CGRect? {
+        guard barExpansion.map({ $0 == .granted }) ?? (store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true),
+              let window = popupAnchor.window else { return nil }
+        let frame = window.convertToScreen(popupAnchor.convert(popupAnchor.bounds, to: nil))
+        return HoverHoldState.zone(widget: frame, bar: window.frame)
     }
 
     /// How the widget's text, field and symbol blocks show changes.
@@ -230,7 +240,7 @@ struct WidgetView: View {
             if let layout = widget.hoverLayout, inlineHoverControls {
                 HoverLayoutView(widget: widget, layout: layout, store: store, monitor: monitor,
                                 style: resolution.layoutStyle(configured: true, hovered: hovered, open: isOpen),
-                                hovered: hovered, motion: motion, runAction: blockAction) {
+                                hovered: hold.held, motion: motion, runAction: blockAction) {
                     content(resolution, open: isOpen, padding: padding)
                 }
             } else {
@@ -317,6 +327,7 @@ struct WidgetView: View {
         .contextMenu { WidgetContextMenu(widget: widget, store: store, display: monitor) }
         // The Sound details list the apps as soon as they open.
         .onAppear { if isSound, widget.details { AudioMixer.shared.start() } }
+        .onDisappear { hold.reset() }
     }
 
     private func showMenuRow(appearance: WidgetAppearance, padding: EdgeInsets) {
@@ -398,7 +409,7 @@ struct WidgetView: View {
             let appearance = WidgetAppearance(resolution.style(hovered: false, open: open), defaults: WidgetStyle())
             let items = store.appMenu.items.isEmpty ? sampleAppMenus.map { AppMenuItem(title: $0, element: AXUIElementCreateSystemWide()) }
                 : store.appMenu.items
-            AppMenuView(appMenu: store.appMenu, items: items, expandOnHover: expands, hovering: hovered,
+            AppMenuView(appMenu: store.appMenu, items: items, expandOnHover: expands, hovering: hold.held,
                         expanded: barExpansion.map { $0 == .granted } ?? (store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true),
                         displayMode: displayMode, appIcon: store.appMenu.menuOwnerIcon,
                         appearance: appearance, padding: padding,
@@ -455,7 +466,7 @@ struct WidgetView: View {
             SoundWidgetView(widget: widget, store: store, monitor: monitor,
                             style: resolution.layoutStyle(configured: false, hovered: hovered, open: open),
                             sliderStates: resolution.blockStates(open: open),
-                            hovered: hovered, motion: motion, runAction: blockAction)
+                            hovered: hold.held, motion: motion, runAction: blockAction)
         case .spacer where widget.layout == nil:
             Spacer(minLength: resolution.base.minWidth ?? 0)
         default:
