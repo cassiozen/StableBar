@@ -392,6 +392,7 @@ private func makeApp(_ path: String, in directory: URL, info: [String: String] =
     func symbol(_ name: String) -> Data? { NSImage(systemSymbolName: name, accessibilityDescription: nil)?.tiffRepresentation }
     #expect(menuBarIcon(identifier: "com.apple.menuextra.wifi", app: agent).tiffRepresentation == symbol("wifi"))
     #expect(menuBarIcon(identifier: "com.apple.menuextra.bluetooth", app: agent).accessibilityDescription == "Bluetooth")
+    #expect(menuBarIcon(identifier: "com.apple.screencaptureui", app: agent).tiffRepresentation == symbol("stop.circle"))
     #expect(menuBarIcon(identifier: nil, app: agent).tiffRepresentation == symbol("menubar.rectangle"))
     let icon = menuBarIcon(identifier: nil, app: BundledApplication(url: try makeApp("Tool.app", in: directory, info: ["CFBundleIconFile": "AppIcon"])))
     #expect(!icon.isTemplate)
