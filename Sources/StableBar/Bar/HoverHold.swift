@@ -50,6 +50,7 @@ final class HoverHold {
                     do { try await clock.sleep(for: Self.graceDuration) } catch { return }
                     guard let self, !Task.isCancelled else { return }
                     self.grace = nil
+                    self.send(.moved(self.mouseLocation()))
                     self.send(.graceEnded)
                 }
             case .cancelGrace:

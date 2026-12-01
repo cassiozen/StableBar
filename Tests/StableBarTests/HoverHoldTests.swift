@@ -115,3 +115,22 @@ private func state(after events: [HoverHoldState.Event]) -> HoverHoldState {
     #expect(!hold.held)
     try await clock.waitForSleepers(0)
 }
+
+@MainActor @Test func aPointerBackInTheZoneAfterTheLastSampleBeforeTheGraceEndsKeepsTheWidgetExpanded() async throws {
+    let clock = TestClock()
+    var pointer = outside
+    let hold = HoverHold(mouseLocation: { pointer }, clock: clock)
+    hold.entered()
+    hold.exited(zone: zone)
+    try await clock.waitForSleepers(2)
+    clock.advance(by: HoverHold.trackingInterval * 2)
+    await TestClock.settle()
+    pointer = inside
+    try await clock.waitForSleepers(2)
+    clock.advance(by: HoverHold.graceDuration - HoverHold.trackingInterval * 2)
+    await TestClock.settle()
+    #expect(hold.held)
+    hold.reset()
+    #expect(!hold.held)
+    try await clock.waitForSleepers(0)
+}
