@@ -204,13 +204,19 @@ struct WidgetView: View {
 
     /// Where the pointer keeps the widget expanded once it leaves it, in screen coordinates; nil while it isn't expanded.
     private var expansionZone: CGRect? {
-        guard expanded, let window = popupAnchor.window else { return nil }
+        // The bar grants room per group, so a widget beside an expanded one also reads as expanded; only the widget that
+        // asked for the room holds it.
+        guard expanded, requestsExpansion, let window = popupAnchor.window else { return nil }
         let frame = window.convertToScreen(popupAnchor.convert(popupAnchor.bounds, to: nil))
         return HoverHoldState.zone(widget: frame, bar: window.frame)
     }
 
     private var expanded: Bool {
-        barExpansion.map({ $0 == .granted }) ?? (store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true)
+        barExpansion.map({ $0 == .granted }) ?? requestsExpansion
+    }
+
+    private var requestsExpansion: Bool {
+        store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true
     }
 
     /// How the widget's text, field and symbol blocks show changes.
