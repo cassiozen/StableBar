@@ -169,16 +169,10 @@ struct EssentialsDetails: View {
     private var calendar: some View {
         VStack(alignment: .leading, spacing: 20) {
             if fields["access"] == "granted" {
-                let today = context.lists["today"] ?? []
-                // Past the lookahead there's no current meeting, but today's later ones still belong here.
-                // A meeting that started earlier can outlast one that starts after it.
-                let later = today[(today.firstIndex { $0["current"] == "true" }.map { $0 + 1 } ?? 0)...]
-                    .filter { $0["phase"] != "past" }
-                // Before the upcoming warning, the share of its lead time left is always full.
-                let remaining = ["soon", "now", "live"].contains(fields["phase"]) ? context.values["remaining"] : nil
-                if fields["phase"] == "none" {
-                    if later.isEmpty { Text("No upcoming meetings").font(.system(size: 19, weight: .semibold)) }
-                } else {
+                let later = (context.lists["today"] ?? []).filter { $0["current"] == nil && $0["phase"] != "past" }
+                if fields["phase"] != "none" {
+                    // Before the upcoming warning, the share of its lead time left is always full.
+                    let remaining = fields["phase"] != "later" ? context.values["remaining"] : nil
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 4) {
                             Text(calendarPhase).tracking(1).foregroundStyle(appearance.accent)
@@ -188,9 +182,7 @@ struct EssentialsDetails: View {
                             }
                         }
                         .font(.system(size: 10, weight: .semibold))
-                        if let remaining {
-                            EssentialsMeter(value: remaining, color: appearance.accent, appearance: appearance, height: 3).padding(.top, 6)
-                        }
+                        if let remaining { meter(remaining, height: 3).padding(.top, 6) }
                         Text(fields["title"] ?? "").font(.system(size: 19, weight: .semibold))
                             .fixedSize(horizontal: false, vertical: true).padding(.top, remaining == nil ? 4 : 10)
                         if let start = fields["start"], let end = fields["end"] {
@@ -198,12 +190,27 @@ struct EssentialsDetails: View {
                         }
                         if let link = fields["link"] { open("Join meeting", link, symbol: "video").padding(.top, 8) }
                     }
+                } else if later.isEmpty {
+                    Text("No upcoming meetings").font(.system(size: 19, weight: .semibold))
                 }
                 if !later.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LATER TODAY").font(.system(size: 10, weight: .semibold)).tracking(1).opacity(0.6)
                             .padding(.bottom, 4)
-                        ForEach(Array(later.enumerated()), id: \.offset) { _, event in agendaRow(event) }
+                        ForEach(Array(later.enumerated()), id: \.offset) { _, event in
+                            Button {
+                                context.open(OpenTarget(event["link"] ?? "com.apple.iCal")!)
+                            } label: {
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    agendaTime(event["start"] ?? "").opacity(0.6).frame(width: 56, alignment: .leading)
+                                    Text(event["title"] ?? "").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                    if event["link"] != nil { Image(systemName: "video").opacity(0.5) }
+                                }
+                                .padding(.vertical, 4).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .modifier(FocusRing(cornerRadius: appearance.cornerRadius))
+                        }
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -218,43 +225,15 @@ struct EssentialsDetails: View {
         }
     }
 
-    private static let agendaTimeWidth: CGFloat = 56
-    private static let agendaGap: CGFloat = 12
-
     /// A start time with its day period, such as AM, set smaller so a 12-hour time fits the agenda's time column.
     private func agendaTime(_ time: String) -> Text {
-        var text = AttributedString()
-        var run = ""
-        func append() {
-            guard let first = run.first else { return }
-            var piece = AttributedString(run)
-            piece.font = first.isLetter ? .system(size: 9, weight: .medium) : .system(size: 12).monospacedDigit()
-            text += piece
-            run = ""
+        var text = AttributedString(time)
+        text.font = .system(size: 12).monospacedDigit()
+        if let first = time.firstIndex(where: \.isLetter), let last = time.lastIndex(where: \.isLetter),
+           let period = text.range(of: time[first...last]) {
+            text[period].font = .system(size: 9, weight: .medium)
         }
-        for character in time {
-            if let last = run.last, last.isLetter != character.isLetter { append() }
-            run.append(character)
-        }
-        append()
         return Text(text)
-    }
-
-    /// A meeting's start and title, with a video symbol when it has a link.
-    private func agendaRow(_ event: [String: String]) -> some View {
-        Button {
-            context.open(OpenTarget(event["link"] ?? "com.apple.iCal")!)
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Self.agendaGap) {
-                agendaTime(event["start"] ?? "").opacity(0.6)
-                    .frame(width: Self.agendaTimeWidth, alignment: .leading)
-                Text(event["title"] ?? "").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                if event["link"] != nil { Image(systemName: "video").opacity(0.5) }
-            }
-            .padding(.vertical, 4).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .modifier(FocusRing(cornerRadius: appearance.cornerRadius))
     }
 
     private var calendarPhase: String {
@@ -314,8 +293,8 @@ struct EssentialsDetails: View {
         .font(.system(size: 11))
     }
 
-    private func meter(_ value: Double) -> some View {
-        EssentialsMeter(value: value, color: appearance.accent, appearance: appearance)
+    private func meter(_ value: Double, height: CGFloat = 5) -> some View {
+        EssentialsMeter(value: value, color: appearance.accent, appearance: appearance, height: height)
     }
 
     private func open(_ title: String, _ target: String, symbol: String) -> some View {
