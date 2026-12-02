@@ -167,47 +167,89 @@ struct EssentialsDetails: View {
     }
 
     private var calendar: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 20) {
             if fields["access"] == "granted" {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(calendarPhase)
-                        .font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(appearance.accent)
-                    Text(fields["title"] ?? "No upcoming meetings").font(.system(size: 19, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    if let start = fields["start"], let end = fields["end"] {
-                        Text("\(start) – \(end)").font(.system(size: 12)).opacity(0.65)
-                    }
-                    if let minutes = fields["minutes"] {
-                        Text(fields["phase"] == "live" ? "\(minutes) min remaining" : "Starts in \(minutes) min")
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(appearance.accent)
-                    }
-                }
-                if let remaining = context.values["remaining"] { meter(remaining) }
-                if let link = fields["link"] { open("Join meeting", link, symbol: "video") }
-                Divider().overlay(appearance.foreground.opacity(0.12))
-                Text("Today").font(.system(size: 12, weight: .semibold)).opacity(0.6)
-                if (context.lists["today"] ?? []).isEmpty { Text("No meetings today").opacity(0.6) }
-                ForEach(Array((context.lists["today"] ?? []).enumerated()), id: \.offset) { _, event in
-                    Button {
-                        context.open(OpenTarget(event["link"] ?? "com.apple.iCal")!)
-                    } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            Text(event["start"] ?? "").font(.system(size: 12)).monospacedDigit().opacity(0.6).frame(width: 52, alignment: .leading)
-                            Text(event["title"] ?? "").frame(maxWidth: .infinity, alignment: .leading)
-                            if event["link"] != nil { Image(systemName: "video").foregroundStyle(appearance.accent) }
+                // Before the upcoming warning, the share of its lead time left is always full.
+                let remaining = ["soon", "now", "live"].contains(fields["phase"]) ? context.values["remaining"] : nil
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 4) {
+                        Text(calendarPhase).tracking(1).foregroundStyle(appearance.accent)
+                        if let countdown = fields["countdown"] {
+                            Text("·").opacity(0.6)
+                            Text(countdown).opacity(0.6)
                         }
-                        .padding(.vertical, 4).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .modifier(FocusRing(cornerRadius: appearance.cornerRadius))
+                    .font(.system(size: 10, weight: .semibold))
+                    if let remaining {
+                        EssentialsMeter(value: remaining, color: appearance.accent, appearance: appearance, height: 3).padding(.top, 6)
+                    }
+                    Text(fields["title"] ?? "No upcoming meetings").font(.system(size: 19, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true).padding(.top, remaining == nil ? 4 : 10)
+                    if let start = fields["start"], let end = fields["end"] {
+                        Text("\(start) – \(end)").font(.system(size: 12)).opacity(0.65).padding(.top, 2)
+                    }
+                    if let link = fields["link"] { open("Join meeting", link, symbol: "video").padding(.top, 8) }
                 }
-                Divider().overlay(appearance.foreground.opacity(0.12))
-                open("Open Calendar", "com.apple.iCal", symbol: "calendar")
+                let today = context.lists["today"] ?? []
+                // A meeting that started earlier can outlast one that starts after it.
+                let later = today.firstIndex { $0["current"] == "true" }
+                    .map { today[($0 + 1)...].filter { $0["phase"] != "past" } } ?? []
+                if !later.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("LATER TODAY").font(.system(size: 10, weight: .semibold)).tracking(1).opacity(0.6)
+                            .padding(.bottom, 4)
+                        ForEach(Array(later.enumerated()), id: \.offset) { _, event in agendaRow(event) }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Divider().overlay(appearance.foreground.opacity(0.12))
+                    open("Open Calendar", "com.apple.iCal", symbol: "calendar")
+                }
             } else {
                 Label("Calendar access", systemImage: "calendar.badge.exclamationmark").font(.system(size: 17, weight: .semibold))
                 Text("Allow Calendar access to see your next meeting and today’s agenda.").opacity(0.65)
                 open("Calendar privacy settings", "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars", symbol: "arrow.up.right")
             }
         }
+    }
+
+    private static let agendaTimeWidth: CGFloat = 56
+    private static let agendaGap: CGFloat = 12
+
+    /// A start time with its day period, such as AM, set smaller so a 12-hour time fits the agenda's time column.
+    private func agendaTime(_ time: String) -> Text {
+        var text = AttributedString()
+        var run = ""
+        func append() {
+            guard let first = run.first else { return }
+            var piece = AttributedString(run)
+            piece.font = first.isLetter ? .system(size: 9, weight: .medium) : .system(size: 12).monospacedDigit()
+            text += piece
+            run = ""
+        }
+        for character in time {
+            if let last = run.last, last.isLetter != character.isLetter { append() }
+            run.append(character)
+        }
+        append()
+        return Text(text)
+    }
+
+    /// A meeting's start and title, with a video symbol when it has a link.
+    private func agendaRow(_ event: [String: String]) -> some View {
+        Button {
+            context.open(OpenTarget(event["link"] ?? "com.apple.iCal")!)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Self.agendaGap) {
+                agendaTime(event["start"] ?? "").opacity(0.6)
+                    .frame(width: Self.agendaTimeWidth, alignment: .leading)
+                Text(event["title"] ?? "").lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                if event["link"] != nil { Image(systemName: "video").opacity(0.5) }
+            }
+            .padding(.vertical, 4).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .modifier(FocusRing(cornerRadius: appearance.cornerRadius))
     }
 
     private var calendarPhase: String {

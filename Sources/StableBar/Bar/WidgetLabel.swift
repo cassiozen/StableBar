@@ -175,9 +175,12 @@ extension WidgetConfiguration {
         case .provider where (providerType ?? providerName) == "calendar" && details:
             return PopupBlock(content: .row([
                 PopupBlock(content: .symbol(name: "calendar", source: nil)),
-                PopupBlock(content: .field("text"), style: WidgetStyle(maxWidth: 180), monospacedDigits: false),
-                PopupBlock(content: .field("minutes"), hideWhenEmpty: "minutes"),
-                PopupBlock(content: .text("min"), hideWhenEmpty: "minutes")
+                PopupBlock(content: .row([
+                    // As wide as the title, so the row doesn't split its width evenly and cut the countdown short.
+                    PopupBlock(content: .field("text"), style: WidgetStyle(maxWidth: 180), monospacedDigits: false, fitsWidth: true),
+                    PopupBlock(content: .text("·"), hideWhenEmpty: "countdown"),
+                    PopupBlock(content: .field("countdown"), hideWhenEmpty: "countdown")
+                ]), style: WidgetStyle(spacing: 3))
             ]), keepsLineHeight: true)
         case .script, .provider:
             guard let output else { return nil }
