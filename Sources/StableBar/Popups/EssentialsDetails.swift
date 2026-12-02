@@ -169,32 +169,36 @@ struct EssentialsDetails: View {
     private var calendar: some View {
         VStack(alignment: .leading, spacing: 20) {
             if fields["access"] == "granted" {
-                // Before the upcoming warning, the share of its lead time left is always full.
-                let remaining = ["soon", "now", "live"].contains(fields["phase"]) ? context.values["remaining"] : nil
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 4) {
-                        Text(calendarPhase).tracking(1).foregroundStyle(appearance.accent)
-                        if let countdown = fields["countdown"] {
-                            Text("·").opacity(0.6)
-                            Text(countdown).opacity(0.6)
-                        }
-                    }
-                    .font(.system(size: 10, weight: .semibold))
-                    if let remaining {
-                        EssentialsMeter(value: remaining, color: appearance.accent, appearance: appearance, height: 3).padding(.top, 6)
-                    }
-                    Text(fields["title"] ?? "No upcoming meetings").font(.system(size: 19, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true).padding(.top, remaining == nil ? 4 : 10)
-                    if let start = fields["start"], let end = fields["end"] {
-                        Text("\(start) – \(end)").font(.system(size: 12)).opacity(0.65).padding(.top, 2)
-                    }
-                    if let link = fields["link"] { open("Join meeting", link, symbol: "video").padding(.top, 8) }
-                }
                 let today = context.lists["today"] ?? []
                 // Past the lookahead there's no current meeting, but today's later ones still belong here.
                 // A meeting that started earlier can outlast one that starts after it.
                 let later = today[(today.firstIndex { $0["current"] == "true" }.map { $0 + 1 } ?? 0)...]
                     .filter { $0["phase"] != "past" }
+                // Before the upcoming warning, the share of its lead time left is always full.
+                let remaining = ["soon", "now", "live"].contains(fields["phase"]) ? context.values["remaining"] : nil
+                if fields["phase"] == "none" {
+                    if later.isEmpty { Text("No upcoming meetings").font(.system(size: 19, weight: .semibold)) }
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text(calendarPhase).tracking(1).foregroundStyle(appearance.accent)
+                            if let countdown = fields["countdown"] {
+                                Text("·").opacity(0.6)
+                                Text(countdown).opacity(0.6)
+                            }
+                        }
+                        .font(.system(size: 10, weight: .semibold))
+                        if let remaining {
+                            EssentialsMeter(value: remaining, color: appearance.accent, appearance: appearance, height: 3).padding(.top, 6)
+                        }
+                        Text(fields["title"] ?? "").font(.system(size: 19, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true).padding(.top, remaining == nil ? 4 : 10)
+                        if let start = fields["start"], let end = fields["end"] {
+                            Text("\(start) – \(end)").font(.system(size: 12)).opacity(0.65).padding(.top, 2)
+                        }
+                        if let link = fields["link"] { open("Join meeting", link, symbol: "video").padding(.top, 8) }
+                    }
+                }
                 if !later.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LATER TODAY").font(.system(size: 10, weight: .semibold)).tracking(1).opacity(0.6)
