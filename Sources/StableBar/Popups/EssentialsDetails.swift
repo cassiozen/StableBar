@@ -191,9 +191,10 @@ struct EssentialsDetails: View {
                     if let link = fields["link"] { open("Join meeting", link, symbol: "video").padding(.top, 8) }
                 }
                 let today = context.lists["today"] ?? []
+                // Past the lookahead there's no current meeting, but today's later ones still belong here.
                 // A meeting that started earlier can outlast one that starts after it.
-                let later = today.firstIndex { $0["current"] == "true" }
-                    .map { today[($0 + 1)...].filter { $0["phase"] != "past" } } ?? []
+                let later = today[(today.firstIndex { $0["current"] == "true" }.map { $0 + 1 } ?? 0)...]
+                    .filter { $0["phase"] != "past" }
                 if !later.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("LATER TODAY").font(.system(size: 10, weight: .semibold)).tracking(1).opacity(0.6)
