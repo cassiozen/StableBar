@@ -173,8 +173,10 @@ extension WidgetConfiguration {
             guard output != nil else { return nil }
             return PopupBlock(content: .row([PopupBlock(content: .battery(source: "percent"))]), keepsLineHeight: true)
         case .provider where (providerType ?? providerName) == "calendar" && details:
+            let symbol = PopupBlock(content: .symbol(name: "calendar", source: nil))
+            guard output?.fields?["phase"] != "none" else { return PopupBlock(content: .row([symbol]), keepsLineHeight: true) }
             return PopupBlock(content: .row([
-                PopupBlock(content: .symbol(name: "calendar", source: nil)),
+                symbol,
                 PopupBlock(content: .row([
                     // As wide as the title, so the row doesn't split its width evenly and cut the countdown short.
                     PopupBlock(content: .field("text"), style: WidgetStyle(maxWidth: 180), monospacedDigits: false, fitsWidth: true),
