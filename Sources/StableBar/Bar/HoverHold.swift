@@ -25,6 +25,8 @@ final class HoverHold {
 
     func exited(zone: CGRect?) { send(.exited(zone: zone, at: zone == nil ? .zero : mouseLocation())) }
 
+    func expansionRevoked() { send(.expansionRevoked) }
+
     func reset() { send(.reset) }
 
     private func send(_ event: HoverHoldState.Event) {

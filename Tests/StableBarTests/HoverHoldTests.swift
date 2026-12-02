@@ -73,6 +73,17 @@ private func state(after events: [HoverHoldState.Event]) -> HoverHoldState {
     }
 }
 
+@Test func losingTheExpansionLetsGoOfAPointerOffTheWidgetButNotOfOneOverIt() {
+    var over = state(after: [.entered])
+    #expect(over.handle(.expansionRevoked) == [])
+    #expect(over.mode == .over)
+    for events: [HoverHoldState.Event] in [[.entered, .exited(zone: zone, at: inside)], [.entered, .exited(zone: zone, at: outside)]] {
+        var held = state(after: events)
+        #expect(held.handle(.expansionRevoked) == [.cancelGrace, .track(false), .hold(false)])
+        #expect(!held.holds)
+    }
+}
+
 @MainActor @Test func aPointerThatDriftsOffTheWidgetKeepsItExpandedUntilItLeavesTheZone() async throws {
     let clock = TestClock()
     var pointer = CGPoint(x: 50, y: 30)

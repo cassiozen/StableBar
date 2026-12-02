@@ -204,10 +204,13 @@ struct WidgetView: View {
 
     /// Where the pointer keeps the widget expanded once it leaves it, in screen coordinates; nil while it isn't expanded.
     private var expansionZone: CGRect? {
-        guard barExpansion.map({ $0 == .granted }) ?? (store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true),
-              let window = popupAnchor.window else { return nil }
+        guard expanded, let window = popupAnchor.window else { return nil }
         let frame = window.convertToScreen(popupAnchor.convert(popupAnchor.bounds, to: nil))
         return HoverHoldState.zone(widget: frame, bar: window.frame)
+    }
+
+    private var expanded: Bool {
+        barExpansion.map({ $0 == .granted }) ?? (store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true)
     }
 
     /// How the widget's text, field and symbol blocks show changes.
@@ -327,6 +330,7 @@ struct WidgetView: View {
         .contextMenu { WidgetContextMenu(widget: widget, store: store, display: monitor) }
         // The Sound details list the apps as soon as they open.
         .onAppear { if isSound, widget.details { AudioMixer.shared.start() } }
+        .onChange(of: expanded) { _, expanded in if !expanded { hold.expansionRevoked() } }
         .onDisappear { hold.reset() }
     }
 
@@ -410,7 +414,7 @@ struct WidgetView: View {
             let items = store.appMenu.items.isEmpty ? sampleAppMenus.map { AppMenuItem(title: $0, element: AXUIElementCreateSystemWide()) }
                 : store.appMenu.items
             AppMenuView(appMenu: store.appMenu, items: items, expandOnHover: expands, hovering: hold.held,
-                        expanded: barExpansion.map { $0 == .granted } ?? (store.barPresentation.presentations[widget.id]?.expandedDisplays.contains(monitor) == true),
+                        expanded: expanded,
                         displayMode: displayMode, appIcon: store.appMenu.menuOwnerIcon,
                         appearance: appearance, padding: padding,
                         openAnchor: store.barPresentation.presentations[widget.id]?.popupAnchor, open: openAppMenu,

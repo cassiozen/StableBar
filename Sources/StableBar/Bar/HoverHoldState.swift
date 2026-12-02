@@ -16,6 +16,8 @@ struct HoverHoldState: StateMachine {
         case exited(zone: CGRect?, at: CGPoint)
         case moved(CGPoint)
         case graceEnded
+        /// The bar took back the room the widget expanded into, so a zone around it no longer holds it.
+        case expansionRevoked
         case reset
     }
 
@@ -62,7 +64,8 @@ struct HoverHoldState: StateMachine {
         case let (.moved(point), .leaving(zone)) where zone.contains(point):
             mode = .inZone(zone)
             return [.cancelGrace]
-        case (.graceEnded, .leaving), (.reset, .over), (.reset, .inZone), (.reset, .leaving):
+        case (.graceEnded, .leaving), (.expansionRevoked, .inZone), (.expansionRevoked, .leaving),
+             (.reset, .over), (.reset, .inZone), (.reset, .leaving):
             mode = .away
             return [.cancelGrace, .track(false), .hold(false)]
         default:
